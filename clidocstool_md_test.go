@@ -16,33 +16,38 @@ package clidocstool
 
 import (
 	"io/fs"
-	"os"
-	"path"
 	"path/filepath"
 	"strings"
 	"testing"
-
-	"github.com/stretchr/testify/require"
 )
 
-//nolint:errcheck
 func TestGenMarkdownTree(t *testing.T) {
 	setup()
 	tmpdir := t.TempDir()
 
-	require.NoError(t, copyFile(path.Join("fixtures", "buildx_stop.pre.md"), path.Join(tmpdir, "buildx_stop.md")))
+	err := copyFile(filepath.Join("fixtures", "buildx_stop.pre.md"), filepath.Join(tmpdir, "buildx_stop.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
 
 	c, err := New(Options{
 		Root:      dockerCmd,
 		SourceDir: tmpdir,
 		Plugin:    false,
 	})
-	require.NoError(t, err)
-	require.NoError(t, c.GenMarkdownTree(dockerCmd))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := c.GenMarkdownTree(dockerCmd); err != nil {
+		t.Fatal(err)
+	}
 
 	seen := make(map[string]struct{})
 
-	_ = filepath.Walk("fixtures", func(path string, info fs.FileInfo, _ error) error {
+	err = filepath.Walk("fixtures", func(path string, info fs.FileInfo, err error) error {
+		if err != nil {
+			return err
+		}
 		fname := filepath.Base(path)
 		// ignore dirs, .pre.md files and any file that is not a .md file
 		if info.IsDir() || !strings.HasSuffix(fname, ".md") || strings.HasSuffix(fname, ".pre.md") {
@@ -50,19 +55,18 @@ func TestGenMarkdownTree(t *testing.T) {
 		}
 		t.Run(fname, func(t *testing.T) {
 			seen[fname] = struct{}{}
-			require.NoError(t, err)
-
-			bres, err := os.ReadFile(filepath.Join(tmpdir, fname))
-			require.NoError(t, err)
-
-			bexc, err := os.ReadFile(path)
-			require.NoError(t, err)
-			require.Equal(t, string(bexc), string(bres))
+			compareFiles(t, path, filepath.Join(tmpdir, fname))
 		})
 		return nil
 	})
+	if err != nil {
+		t.Fatal(err)
+	}
 
-	_ = filepath.Walk(tmpdir, func(path string, info fs.FileInfo, _ error) error {
+	err = filepath.Walk(tmpdir, func(path string, info fs.FileInfo, err error) error {
+		if err != nil {
+			return err
+		}
 		fname := filepath.Base(path)
 		// ignore dirs, .pre.md files and any file that is not a .md file
 		if info.IsDir() || !strings.HasSuffix(fname, ".md") || strings.HasSuffix(fname, ".pre.md") {
@@ -75,4 +79,7 @@ func TestGenMarkdownTree(t *testing.T) {
 		})
 		return nil
 	})
+	if err != nil {
+		t.Fatal(err)
+	}
 }

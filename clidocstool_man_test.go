@@ -16,8 +16,6 @@ package clidocstool
 
 import (
 	"io/fs"
-	"os"
-	"path"
 	"path/filepath"
 	"regexp"
 	"strconv"
@@ -25,20 +23,18 @@ import (
 	"time"
 
 	"github.com/spf13/cobra/doc"
-	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 )
 
-//nolint:errcheck
 func TestGenManTree(t *testing.T) {
 	setup()
 	tmpdir := t.TempDir()
 
-	epoch, err := time.Parse("2006-Jan-02", "2020-Jan-10")
-	require.NoError(t, err)
+	epoch := time.Date(2020, time.January, 10, 0, 0, 0, 0, time.UTC)
 	t.Setenv("SOURCE_DATE_EPOCH", strconv.FormatInt(epoch.Unix(), 10))
 
-	require.NoError(t, copyFile(path.Join("fixtures", "buildx_stop.pre.md"), path.Join(tmpdir, "buildx_stop.md")))
+	if err := copyFile(filepath.Join("fixtures", "buildx_stop.pre.md"), filepath.Join(tmpdir, "buildx_stop.md")); err != nil {
+		t.Fatal(err)
+	}
 
 	c, err := New(Options{
 		Root:      dockerCmd,
@@ -51,13 +47,21 @@ func TestGenManTree(t *testing.T) {
 			Manual:  "Docker User Manuals",
 		},
 	})
-	require.NoError(t, err)
-	require.NoError(t, c.GenManTree(dockerCmd))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if err := c.GenManTree(dockerCmd); err != nil {
+		t.Fatal(err)
+	}
 
 	seen := make(map[string]struct{})
 	remanpage := regexp.MustCompile(`\.\d+$`)
 
-	_ = filepath.Walk("fixtures", func(path string, info fs.FileInfo, _ error) error {
+	err = filepath.Walk("fixtures", func(path string, info fs.FileInfo, err error) error {
+		if err != nil {
+			return err
+		}
 		fname := filepath.Base(path)
 		// ignore dirs and any file that is not a manpage
 		if info.IsDir() || !remanpage.MatchString(fname) {
@@ -65,19 +69,18 @@ func TestGenManTree(t *testing.T) {
 		}
 		t.Run(fname, func(t *testing.T) {
 			seen[fname] = struct{}{}
-			require.NoError(t, err)
-
-			bres, err := os.ReadFile(filepath.Join(tmpdir, fname))
-			require.NoError(t, err)
-
-			bexc, err := os.ReadFile(path)
-			require.NoError(t, err)
-			assert.Equal(t, string(bexc), string(bres))
+			compareFiles(t, path, filepath.Join(tmpdir, fname))
 		})
 		return nil
 	})
+	if err != nil {
+		t.Fatal(err)
+	}
 
-	_ = filepath.Walk(tmpdir, func(path string, info fs.FileInfo, _ error) error {
+	err = filepath.Walk(tmpdir, func(path string, info fs.FileInfo, err error) error {
+		if err != nil {
+			return err
+		}
 		fname := filepath.Base(path)
 		// ignore dirs and any file that is not a manpage
 		if info.IsDir() || !remanpage.MatchString(fname) {
@@ -90,4 +93,7 @@ func TestGenManTree(t *testing.T) {
 		})
 		return nil
 	})
+	if err != nil {
+		t.Fatal(err)
+	}
 }
