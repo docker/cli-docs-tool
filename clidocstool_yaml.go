@@ -26,7 +26,7 @@ import (
 	"github.com/docker/cli-docs-tool/annotation"
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
-	"go.yaml.in/yaml/v3"
+	"go.yaml.in/yaml/v4"
 )
 
 type cmdOption struct {
@@ -241,15 +241,15 @@ func (c *Client) genYamlCustom(cmd *cobra.Command, w io.Writer) error {
 		}
 	}
 
-	final, err := yaml.Marshal(&cliDoc)
+	final, err := yaml.Dump(&cliDoc,
+		yaml.WithV3Defaults(),
+		yaml.WithLineWidth(-1),
+	)
 	if err != nil {
-		fmt.Println(err)
-		os.Exit(1)
-	}
-	if _, err := fmt.Fprintln(w, string(final)); err != nil {
 		return err
 	}
-	return nil
+	_, err = fmt.Fprintln(w, string(final))
+	return err
 }
 
 func genFlagResult(cmd *cobra.Command, flags *pflag.FlagSet, anchors map[string]struct{}) []cmdOption {
