@@ -246,13 +246,10 @@ func (c *Client) genYamlCustom(cmd *cobra.Command, w io.Writer) error {
 		yaml.WithLineWidth(-1),
 	)
 	if err != nil {
-		fmt.Println(err)
-		os.Exit(1)
-	}
-	if _, err := fmt.Fprintln(w, string(final)); err != nil {
 		return err
 	}
-	return nil
+	_, err = fmt.Fprintln(w, string(final))
+	return err
 }
 
 func genFlagResult(cmd *cobra.Command, flags *pflag.FlagSet, anchors map[string]struct{}) []cmdOption {
