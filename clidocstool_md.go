@@ -28,6 +28,11 @@ import (
 	"github.com/spf13/pflag"
 )
 
+const (
+	genStartMarker = "<!---MARKER_GEN_START-->"
+	genEndMarker   = "<!---MARKER_GEN_END-->"
+)
+
 var (
 	nlRegexp  = regexp.MustCompile(`\r?\n`)
 	adjustSep = regexp.MustCompile(`\|:---(\s+)`)
@@ -92,16 +97,11 @@ func (c *Client) GenMarkdownTree(cmd *cobra.Command) error {
 		mode = 0o600
 	} else {
 		mode = 0o644
-		source = fmt.Sprintf(`# %s
-
-<!---MARKER_GEN_START-->
-<!---MARKER_GEN_END-->
-
-`, cmd.CommandPath())
+		source = "# " + cmd.CommandPath() + "\n\n" + genStartMarker + "\n" + genEndMarker + "\n\n"
 	}
 
-	before, _, ok := strings.Cut(source, "<!---MARKER_GEN_START-->")
-	end := strings.Index(source, "<!---MARKER_GEN_END-->")
+	before, _, ok := strings.Cut(source, genStartMarker)
+	end := strings.Index(source, genEndMarker)
 
 	if !ok {
 		return fmt.Errorf("no start marker in %s", mdFile)
@@ -114,7 +114,7 @@ func (c *Client) GenMarkdownTree(cmd *cobra.Command) error {
 	if err != nil {
 		return err
 	}
-	cont := before + "<!---MARKER_GEN_START-->" + "\n" + out + "\n" + source[end:]
+	cont := before + genStartMarker + "\n" + out + "\n" + source[end:]
 
 	if err := os.WriteFile(targetPath, []byte(cont), mode); err != nil {
 		return fmt.Errorf("failed to write %s: %w", targetPath, err)
