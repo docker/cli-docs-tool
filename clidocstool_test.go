@@ -94,6 +94,14 @@ func compareFixtures(t *testing.T, dir string, match func(string) bool) {
 	}
 }
 
+func copyFile(src, dst string) error {
+	content, err := os.ReadFile(src)
+	if err != nil {
+		return err
+	}
+	return os.WriteFile(dst, content, 0o600)
+}
+
 //nolint:errcheck
 func setup() {
 	dockerCmd = &cobra.Command{

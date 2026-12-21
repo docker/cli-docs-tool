@@ -15,10 +15,51 @@
 package clidocstool
 
 import (
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/spf13/cobra"
 )
+
+func TestGenMarkdownTreeShorterSource(t *testing.T) {
+	const before = "# Handwritten title\n\n<!---MARKER_GEN_START-->\n"
+	const after = "<!---MARKER_GEN_END-->\n\nHandwritten notes.\n"
+
+	sourceDir := t.TempDir()
+	targetDir := t.TempDir()
+	source := filepath.Join(sourceDir, "demo.md")
+	target := filepath.Join(targetDir, "demo.md")
+	if err := os.WriteFile(source, []byte(before+after), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(target, []byte(before+after+"obsolete text"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	cmd := &cobra.Command{Use: "demo", Short: "Demo command"}
+	c, err := New(Options{
+		Root:      cmd,
+		SourceDir: sourceDir,
+		TargetDir: targetDir,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := c.GenMarkdownTree(cmd); err != nil {
+		t.Fatal(err)
+	}
+
+	actual, err := os.ReadFile(target)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const want = before + "Demo command\n\n\n" + after
+	if string(actual) != want {
+		t.Errorf("expected:\n%s\ngot:\n%s", want, actual)
+	}
+}
 
 func TestGenMarkdownTree(t *testing.T) {
 	setup()

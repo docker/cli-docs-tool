@@ -15,7 +15,6 @@
 package clidocstool
 
 import (
-	"bytes"
 	"fmt"
 	"log"
 	"os"
@@ -23,7 +22,6 @@ import (
 	"regexp"
 	"strings"
 	"text/tabwriter"
-	"text/template"
 
 	"github.com/docker/cli-docs-tool/annotation"
 	"github.com/spf13/cobra"
@@ -78,40 +76,32 @@ func (c *Client) GenMarkdownTree(cmd *cobra.Command) error {
 		}
 	}
 
-	if !fileExists(sourcePath) {
-		var icBuf bytes.Buffer
-		icTpl, err := template.New("ic").Option("missingkey=error").Parse(`# {{ .Command }}
+	info, err := os.Stat(sourcePath)
+	if err != nil && !os.IsNotExist(err) {
+		return err
+	}
+
+	var source string
+	var mode os.FileMode
+	if info != nil && !info.IsDir() {
+		content, err := os.ReadFile(sourcePath)
+		if err != nil {
+			return err
+		}
+		source = string(content)
+		mode = 0o600
+	} else {
+		mode = 0o644
+		source = fmt.Sprintf(`# %s
 
 <!---MARKER_GEN_START-->
 <!---MARKER_GEN_END-->
 
-`)
-		if err != nil {
-			return err
-		}
-		if err = icTpl.Execute(&icBuf, struct {
-			Command string
-		}{
-			Command: cmd.CommandPath(),
-		}); err != nil {
-			return err
-		}
-		if err = os.WriteFile(targetPath, icBuf.Bytes(), 0o644); err != nil {
-			return err
-		}
-	} else if err := copyFile(sourcePath, targetPath); err != nil {
-		return err
+`, cmd.CommandPath())
 	}
 
-	content, err := os.ReadFile(targetPath)
-	if err != nil {
-		return err
-	}
-
-	cs := string(content)
-
-	before, _, ok := strings.Cut(cs, "<!---MARKER_GEN_START-->")
-	end := strings.Index(cs, "<!---MARKER_GEN_END-->")
+	before, _, ok := strings.Cut(source, "<!---MARKER_GEN_START-->")
+	end := strings.Index(source, "<!---MARKER_GEN_END-->")
 
 	if !ok {
 		return fmt.Errorf("no start marker in %s", mdFile)
@@ -120,17 +110,13 @@ func (c *Client) GenMarkdownTree(cmd *cobra.Command) error {
 		return fmt.Errorf("no end marker in %s", mdFile)
 	}
 
-	out, err := mdCmdOutput(cmd, cs)
+	out, err := mdCmdOutput(cmd, source)
 	if err != nil {
 		return err
 	}
-	cont := before + "<!---MARKER_GEN_START-->" + "\n" + out + "\n" + cs[end:]
+	cont := before + "<!---MARKER_GEN_START-->" + "\n" + out + "\n" + source[end:]
 
-	fi, err := os.Stat(targetPath)
-	if err != nil {
-		return err
-	}
-	if err = os.WriteFile(targetPath, []byte(cont), fi.Mode()); err != nil {
+	if err := os.WriteFile(targetPath, []byte(cont), mode); err != nil {
 		return fmt.Errorf("failed to write %s: %w", targetPath, err)
 	}
 
