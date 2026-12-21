@@ -15,7 +15,6 @@
 package clidocstool
 
 import (
-	"io/fs"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -42,44 +41,7 @@ func TestGenMarkdownTree(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	seen := make(map[string]struct{})
-
-	err = filepath.Walk("fixtures", func(path string, info fs.FileInfo, err error) error {
-		if err != nil {
-			return err
-		}
-		fname := filepath.Base(path)
-		// ignore dirs, .pre.md files and any file that is not a .md file
-		if info.IsDir() || !strings.HasSuffix(fname, ".md") || strings.HasSuffix(fname, ".pre.md") {
-			return nil
-		}
-		t.Run(fname, func(t *testing.T) {
-			seen[fname] = struct{}{}
-			compareFiles(t, path, filepath.Join(tmpdir, fname))
-		})
-		return nil
+	compareFixtures(t, tmpdir, func(name string) bool {
+		return strings.HasSuffix(name, ".md") && !strings.HasSuffix(name, ".pre.md")
 	})
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	err = filepath.Walk(tmpdir, func(path string, info fs.FileInfo, err error) error {
-		if err != nil {
-			return err
-		}
-		fname := filepath.Base(path)
-		// ignore dirs, .pre.md files and any file that is not a .md file
-		if info.IsDir() || !strings.HasSuffix(fname, ".md") || strings.HasSuffix(fname, ".pre.md") {
-			return nil
-		}
-		t.Run("seen_"+fname, func(t *testing.T) {
-			if _, ok := seen[fname]; !ok {
-				t.Errorf("file %s not found in fixtures", fname)
-			}
-		})
-		return nil
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
 }

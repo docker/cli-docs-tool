@@ -16,7 +16,6 @@ package clidocstool
 
 import (
 	"bytes"
-	"io/fs"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -54,6 +53,44 @@ func compareFiles(t *testing.T, expected, actual string) {
 	}
 	if !bytes.Equal(want, got) {
 		t.Errorf("expected:\n%s\ngot:\n%s", want, got)
+	}
+}
+
+// compareFixtures compares generated files in dir with their corresponding
+// fixtures and checks for unexpected generated files. Only files matching
+// match are considered in either directory.
+func compareFixtures(t *testing.T, dir string, match func(string) bool) {
+	t.Helper()
+
+	fixtures, err := os.ReadDir("fixtures")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	seen := make(map[string]struct{})
+	for _, entry := range fixtures {
+		name := entry.Name()
+		if entry.IsDir() || !match(name) {
+			continue
+		}
+		seen[name] = struct{}{}
+		t.Run(name, func(t *testing.T) {
+			compareFiles(t, filepath.Join("fixtures", name), filepath.Join(dir, name))
+		})
+	}
+
+	generated, err := os.ReadDir(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, entry := range generated {
+		name := entry.Name()
+		if entry.IsDir() || !match(name) {
+			continue
+		}
+		if _, ok := seen[name]; !ok {
+			t.Errorf("unexpected generated file %q", name)
+		}
 	}
 }
 
@@ -286,44 +323,7 @@ func TestGenAllTree(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	seen := make(map[string]struct{})
-
-	err = filepath.Walk("fixtures", func(path string, info fs.FileInfo, err error) error {
-		if err != nil {
-			return err
-		}
-		fname := filepath.Base(path)
-		// ignore dirs and .pre.md files
-		if info.IsDir() || strings.HasSuffix(fname, ".pre.md") {
-			return nil
-		}
-		t.Run(fname, func(t *testing.T) {
-			seen[fname] = struct{}{}
-			compareFiles(t, path, filepath.Join(tmpdir, fname))
-		})
-		return nil
+	compareFixtures(t, tmpdir, func(name string) bool {
+		return !strings.HasSuffix(name, ".pre.md")
 	})
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	err = filepath.Walk(tmpdir, func(path string, info fs.FileInfo, err error) error {
-		if err != nil {
-			return err
-		}
-		fname := filepath.Base(path)
-		// ignore dirs and .pre.md files
-		if info.IsDir() || strings.HasSuffix(fname, ".pre.md") {
-			return nil
-		}
-		t.Run("seen_"+fname, func(t *testing.T) {
-			if _, ok := seen[fname]; !ok {
-				t.Errorf("file %s not found in fixtures", fname)
-			}
-		})
-		return nil
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
 }
