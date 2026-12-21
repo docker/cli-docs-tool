@@ -17,7 +17,6 @@ package clidocstool
 
 import (
 	"errors"
-	"io"
 	"log"
 	"os"
 	"path/filepath"
@@ -146,29 +145,6 @@ func applyDescriptionAndExamples(cmd *cobra.Command, mdString string) {
 		}
 		cmd.Annotations["anchors"] = strings.Join(anchors, ",")
 	}
-}
-
-func fileExists(f string) bool {
-	info, err := os.Stat(f)
-	if os.IsNotExist(err) {
-		return false
-	}
-	return !info.IsDir()
-}
-
-func copyFile(src string, dst string) error {
-	sf, err := os.Open(src)
-	if err != nil {
-		return err
-	}
-	defer sf.Close()
-	df, err := os.OpenFile(dst, os.O_CREATE|os.O_WRONLY, 0o600)
-	if err != nil {
-		return err
-	}
-	defer df.Close()
-	_, err = io.Copy(df, sf)
-	return err
 }
 
 func getAliases(cmd *cobra.Command) []string {
