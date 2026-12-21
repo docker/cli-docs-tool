@@ -100,21 +100,20 @@ func (c *Client) GenMarkdownTree(cmd *cobra.Command) error {
 		source = "# " + cmd.CommandPath() + "\n\n" + genStartMarker + "\n" + genEndMarker + "\n\n"
 	}
 
-	before, _, ok := strings.Cut(source, genStartMarker)
-	end := strings.Index(source, genEndMarker)
-
+	before, rest, ok := strings.Cut(source, genStartMarker)
 	if !ok {
 		return fmt.Errorf("no start marker in %s", mdFile)
 	}
-	if end == -1 {
-		return fmt.Errorf("no end marker in %s", mdFile)
+	_, after, ok := strings.Cut(rest, genEndMarker)
+	if !ok {
+		return fmt.Errorf("no end marker after the start marker in %s", mdFile)
 	}
 
 	out, err := mdCmdOutput(cmd, source)
 	if err != nil {
 		return err
 	}
-	cont := before + genStartMarker + "\n" + out + "\n" + source[end:]
+	cont := before + genStartMarker + "\n" + out + "\n" + genEndMarker + after
 
 	if err := os.WriteFile(targetPath, []byte(cont), mode); err != nil {
 		return fmt.Errorf("failed to write %s: %w", targetPath, err)
