@@ -61,6 +61,69 @@ func TestGenMarkdownTreeShorterSource(t *testing.T) {
 	}
 }
 
+func TestGenMarkdownTreeInvalidMarkers(t *testing.T) {
+	tests := []struct {
+		name   string
+		source string
+		want   string
+	}{
+		{
+			// TODO(thaJeztah); consider supporting (skipping) markdown without markers (only manual content).
+			name:   "no markers",
+			source: "# Demo\n\nSome handwritten content.\n",
+			want:   "no start marker in demo.md",
+		},
+		{
+			name:   "missing start marker",
+			source: "<!---MARKER_GEN_END-->\n",
+			want:   "no start marker in demo.md",
+		},
+		{
+			name:   "missing end marker",
+			source: "<!---MARKER_GEN_START-->\n",
+			want:   "no end marker after the start marker in demo.md",
+		},
+		{
+			name:   "reversed markers",
+			source: "<!---MARKER_GEN_END-->\n<!---MARKER_GEN_START-->\n",
+			want:   "no end marker after the start marker in demo.md",
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := t.TempDir()
+			path := filepath.Join(dir, "demo.md")
+			if err := os.WriteFile(path, []byte(tc.source), 0o600); err != nil {
+				t.Fatal(err)
+			}
+
+			cmd := &cobra.Command{Use: "demo", Short: "Demo command"}
+			c, err := New(Options{
+				Root:      cmd,
+				SourceDir: dir,
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			err = c.GenMarkdownTree(cmd)
+			if err == nil || err.Error() != tc.want {
+				t.Fatalf("expected error %q, got %v", tc.want, err)
+			}
+
+			// Invalid markers should leave the original document untouched.
+			data, err := os.ReadFile(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if string(data) != tc.source {
+				t.Errorf("source was modified:\n%s", data)
+			}
+		})
+	}
+}
+
 func TestGenMarkdownTree(t *testing.T) {
 	setup()
 	tmpdir := t.TempDir()
