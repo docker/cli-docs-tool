@@ -31,10 +31,10 @@ func TestGenMarkdownTreeShorterSource(t *testing.T) {
 	targetDir := t.TempDir()
 	source := filepath.Join(sourceDir, "demo.md")
 	target := filepath.Join(targetDir, "demo.md")
-	if err := os.WriteFile(source, []byte(before+after), 0o600); err != nil {
+	if err := os.WriteFile(source, []byte(before+after), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(target, []byte(before+after+"obsolete text"), 0o600); err != nil {
+	if err := os.WriteFile(target, []byte(before+after+"obsolete text"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 
@@ -94,7 +94,7 @@ func TestGenMarkdownTreeInvalidMarkers(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			dir := t.TempDir()
 			path := filepath.Join(dir, "demo.md")
-			if err := os.WriteFile(path, []byte(tc.source), 0o600); err != nil {
+			if err := os.WriteFile(path, []byte(tc.source), 0o644); err != nil {
 				t.Fatal(err)
 			}
 
