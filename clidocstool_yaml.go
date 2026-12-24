@@ -117,7 +117,7 @@ func (c *Client) genYamlTreeCustom(cmd *cobra.Command, filePrepender func(string
 	log.Printf("INFO: Generating YAML for %q", cmd.CommandPath())
 	basename := strings.Replace(cmd.CommandPath(), " ", "_", -1) + ".yaml"
 	target := filepath.Join(c.target, basename)
-	f, err := os.Create(target)
+	f, err := os.OpenFile(target, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o644)
 	if err != nil {
 		return err
 	}

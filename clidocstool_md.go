@@ -87,16 +87,13 @@ func (c *Client) GenMarkdownTree(cmd *cobra.Command) error {
 	}
 
 	var source string
-	var mode os.FileMode
 	if info != nil && !info.IsDir() {
 		content, err := os.ReadFile(sourcePath)
 		if err != nil {
 			return err
 		}
 		source = string(content)
-		mode = 0o600
 	} else {
-		mode = 0o644
 		source = "# " + cmd.CommandPath() + "\n\n" + genStartMarker + "\n" + genEndMarker + "\n\n"
 	}
 
@@ -115,7 +112,7 @@ func (c *Client) GenMarkdownTree(cmd *cobra.Command) error {
 	}
 	cont := before + genStartMarker + "\n" + out + "\n" + genEndMarker + after
 
-	if err := os.WriteFile(targetPath, []byte(cont), mode); err != nil {
+	if err := os.WriteFile(targetPath, []byte(cont), 0o644); err != nil {
 		return fmt.Errorf("failed to write %s: %w", targetPath, err)
 	}
 
