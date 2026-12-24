@@ -99,7 +99,7 @@ func copyFile(src, dst string) error {
 	if err != nil {
 		return err
 	}
-	return os.WriteFile(dst, content, 0o600)
+	return os.WriteFile(dst, content, 0o644)
 }
 
 //nolint:errcheck
