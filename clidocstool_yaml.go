@@ -15,12 +15,13 @@
 package clidocstool
 
 import (
+	"cmp"
 	"fmt"
 	"io"
 	"log"
 	"os"
 	"path/filepath"
-	"sort"
+	"slices"
 	"strings"
 
 	"github.com/docker/cli-docs-tool/annotation"
@@ -230,7 +231,12 @@ func (c *Client) genYamlCustom(cmd *cobra.Command, w io.Writer) error {
 		}
 
 		children := cmd.Commands()
-		sort.Sort(byName(children))
+		if !cobra.EnableCommandSorting {
+			// Ensure commands are sorted even if Cobra's automatic sorting is disabled.
+			slices.SortFunc(children, func(a, b *cobra.Command) int {
+				return cmp.Compare(a.Name(), b.Name())
+			})
+		}
 
 		for _, child := range children {
 			if !child.IsAvailableCommand() || child.IsAdditionalHelpTopicCommand() {
@@ -374,9 +380,3 @@ func hasSeeAlso(cmd *cobra.Command) bool {
 	}
 	return false
 }
-
-type byName []*cobra.Command
-
-func (s byName) Len() int           { return len(s) }
-func (s byName) Swap(i, j int)      { s[i], s[j] = s[j], s[i] }
-func (s byName) Less(i, j int) bool { return s[i].Name() < s[j].Name() }
